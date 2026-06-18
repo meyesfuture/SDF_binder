@@ -1,6 +1,10 @@
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define name_size 100
+#define email_size 100
 
 struct input_buffer{
     char* buffer;
@@ -8,50 +12,75 @@ struct input_buffer{
     ssize_t input_length;
 };
 
-enum command_result{
-        QUERY_SUCCESS,
-        UNKNOWN_QUERY
-};
-
-enum query{
-    select_query,
-    insert_query
-};
-
-enum query_state{
-    valid_query,
-    invalid_query
+struct row{
+    uint32_t uid;
+    char name[name_size];
+    char email[email_size]; 
+    float salary;
 };
 
 
-enum query_state query_indentify(struct input_buffer* x, enum query* query){
-    if(strncmp(x->buffer,"insert",6) == 0){
-        *(query) = insert_query;
-        return valid_query;
+
+enum command_status{
+        COMMAND_SUCCESS,
+        UNKNOWN_COMMAND
+};
+
+enum query_prefix_status{
+    QUERY_PREFIX_SUCCESS,
+    UNKNOWN_QUERY_PREFIX,
+    QUERY_SYNTAX_ERROR
+};
+
+enum query_type{
+    INSERT_QUERY,
+    SELECT_QUERY
+};
+
+struct statement{
+    enum query_type q_type;
+    struct row row_to_be_inserted;
+};
+
+enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row){
+    int items_read = sscanf(x->buffer,"insert %d %s %s %1f",&(x_row->uid),&(x_row->name),&(x_row->email),&(x_row->salary));
+    if(items_read < 4){
+        printf("unable to read items from insert query\n");
+        return QUERY_SYNTAX_ERROR;
     }
-    else if(strncmp(x->buffer,"select",6) == 0){
-        *(query) = select_query;
-        return valid_query;
-    }
-    return invalid_query;
+    printf("items read in insert_query_extractor\n");
+    return QUERY_PREFIX_SUCCESS;
+
 }
 
+enum query_prefix_status query_categorizer(struct input_buffer* x, struct statement* stt){
+    if(strncmp(x->buffer,"insert",6) == 0){
+        stt->q_type = INSERT_QUERY;
+         return insert_query_extractor(x,&(stt->row_to_be_inserted));
+       
+    }
+    else if(strncmp(x->buffer,"select",6) == 0){
+        stt->q_type = SELECT_QUERY;
+        return QUERY_PREFIX_SUCCESS;
+    }
+    return  UNKNOWN_QUERY_PREFIX;
+}
 
 void binder_info(){
     printf("This is a simple databse made by\nBhavishya coz he was bored and thought, you kow what, lets do it.\nits called SDF binder where SDF stands for Super Duper Fast\n");
-} 
+}
 
-enum command_result command_validity(struct input_buffer* x){
+enum command_status command_processor(struct input_buffer* x){
         if(strcmp(x->buffer,"/exit") == 0){
             printf("Program terminated\n");
             exit(1);
         }
         else if(strcmp(x->buffer,"/info") == 0){
             binder_info();
-            return QUERY_SUCCESS;
+            return COMMAND_SUCCESS;
         }
         else{
-            return UNKNOWN_QUERY;
+            return UNKNOWN_COMMAND;
         }
 }
 
@@ -85,6 +114,7 @@ void get_buffer(struct input_buffer* x){
     x->buffer[x->input_length] = 0;
 }
 
+
 int main(int argc, char* argv[]){
     welcome();
     struct input_buffer* main_buffer = new_buffer();
@@ -92,20 +122,35 @@ int main(int argc, char* argv[]){
         shell_new_line();
         get_buffer(main_buffer);
         if(main_buffer->buffer[0] == '/'){
-            if(command_validity(main_buffer) == UNKNOWN_QUERY){
+            if(command_processor(main_buffer) == UNKNOWN_COMMAND){
                 printf("cammand -%s- not recoqnised internally\n",main_buffer->buffer);
             }
             continue;
         }
 
-         enum query prefix;
-    if(query_indentify(main_buffer,&prefix) == valid_query){
-        printf("valid uery dude, now am gonna do it\n");
-    }
-    else{
-        printf("bad qery man, pls try again or something -- %s\n",main_buffer->buffer);
-    }
-     
+    struct statement stt;
+        switch(query_categorizer(main_buffer,&stt)){
+            case (QUERY_PREFIX_SUCCESS):
+                printf("yeah, query was correct\n");
+                break;
+            case (QUERY_SYNTAX_ERROR):
+                printf("syntax error\n");
+                continue;
+
+            case (UNKNOWN_QUERY_PREFIX):
+                printf("bad query amn\n");
+                continue;
+
+            default:
+                continue;
+        }
+
+        printf("performing the instruction.....\n");
+
+
+
+
+
 
     }
     return 0;
