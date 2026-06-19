@@ -67,7 +67,7 @@ enum query_prefix_status query_categorizer(struct input_buffer* x, struct statem
 }
 
 void binder_info(){
-    printf("This is a simple databse made by\nBhavishya coz he was bored and thought, you kow what, lets do it.\nits called SDF binder where SDF stands for Super Duper Fast\n");
+    printf("This is a simple databse made by Rancid Oxygen\n coz he was bored and thought, you kow what, lets do it.\nits called SDF binder where SDF stands for Super Duper Fast\n");
 }
 
 enum command_status command_processor(struct input_buffer* x){
