@@ -3,8 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define name_size 100
-#define email_size 100
+
+#define max_name_size 100
+#define max_email_size 100
+#define max_pages 100
+
 
 struct input_buffer{
     char* buffer;
@@ -12,12 +15,6 @@ struct input_buffer{
     ssize_t input_length;
 };
 
-struct row{
-    uint32_t uid;
-    char name[name_size];
-    char email[email_size]; 
-    float salary;
-};
 
 
 
@@ -37,18 +34,155 @@ enum query_type{
     SELECT_QUERY
 };
 
+
+
+#define size_of_element(struct,element) sizeof(((struct*)0)->element)
+
+
+
+struct row{
+    uint32_t uid;
+    float salary;
+    char name[max_name_size];
+    char email[max_email_size]; 
+    
+};
+
+const uint32_t uid_size = size_of_element(struct row,uid);
+const uint32_t name_size = size_of_element(struct row,name);
+const uint32_t email_size = size_of_element(struct row,email);
+const uint32_t salary_size = size_of_element(struct row,salary);
+
+const uint32_t uid_offset = 0;
+const uint32_t name_offset = uid_size + uid_offset;
+const uint32_t email_offset = name_size + name_offset;
+const uint32_t salary_offset = email_size + email_offset;
+const uint32_t row_size = uid_size + name_size + email_size + salary_size;
+const uint32_t max_row_per_page = 32;
+
 struct statement{
     enum query_type q_type;
     struct row row_to_be_inserted;
 };
 
+struct table{
+            uint32_t row_no;
+            void* pages[max_pages];
+};
+
+
+struct table* newtable();
+void free_table(struct table* main_table);
+void row_stream_output(void* pages,struct row* destt);
+void row_stream_input(void* pages,struct row* source);
+void* row_slot(struct table* main_table, uint32_t row_num);
+enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row);
+enum query_prefix_status query_categorizer(struct input_buffer* x, struct statement* stt);
+void binder_info();
+enum command_status command_processor(struct input_buffer* x);
+void shell_new_line();
+struct input_buffer* new_buffer();
+void welcome();
+void get_buffer(struct input_buffer* x);
+void perform_query(struct statement* stt,struct table* main_table);
+void sselect(struct table* main_table);
+void insert(struct table* main_table, struct row* source);
+
+
+
+
+
+struct table* newtable(){
+            struct table* new_table = NULL;
+            new_table = (struct table*)malloc(sizeof(struct table));
+            if(new_table == NULL){
+                printf("error occured while alloacating memory to table <newtable>\n");
+                exit(1);
+            }
+            new_table->row_no = 0;
+            for(int i=0;i<max_pages;i++){
+                new_table->pages[i] = NULL;
+            }
+            return new_table;
+}
+
+void free_table(struct table* main_table){
+            for(int i=0;i<main_table->row_no;i++){
+                free(&(main_table->pages[i]));
+            }
+            free(main_table);
+}
+
+void row_stream_output(void* pages,struct row* destt){
+            memcpy(&(destt->uid),pages + uid_offset,uid_size);
+            memcpy(&(destt->name),pages + name_offset,name_size);
+            memcpy(&(destt->email),pages + email_offset,email_size);
+            memcpy(&(destt->salary),pages + salary_offset,salary_size);
+            
+}
+
+void row_stream_input(void* pages,struct row* source){
+            memcpy(pages + uid_offset, &(source->uid),uid_size);
+            memcpy(pages + name_offset, &(source->name),name_size);
+            memcpy(pages + email_offset, &(source->email),email_size);
+            memcpy(pages + salary_offset, &(source->salary),salary_size);
+
+}
+
+void* row_slot(struct table* main_table,uint32_t row_num){
+    uint32_t page_no = row_num / max_row_per_page;
+    void* page = main_table->pages[page_no];
+    if(page == NULL){
+        page = malloc(row_size * max_row_per_page);
+        main_table->pages[page_no] = page;
+    } 
+    uint32_t row_offset = row_num % max_row_per_page;
+    uint32_t byte_offset = row_offset * row_size;
+    return page + byte_offset;
+}
+
+
+void insert(struct table* main_table, struct row* source){
+    if(main_table->row_no >= max_row_per_page * max_pages){
+        printf("table is full\n");
+        return ;
+    }
+    row_stream_input(row_slot(main_table,main_table->row_no),source);
+    main_table->row_no += 1;
+    printf("row inserted, total_rows = %d\n",main_table->row_no);
+    
+  
+
+}
+
+void show_row(struct row* line){
+    printf("%d %s %s %.2f\n",line->uid,line->name,line->email,line->salary);
+}
+
+void sselect(struct table* main_table){
+    if(main_table->row_no <= 0){
+        printf("table is empty\n");
+        return ;
+    }
+    
+    struct row temp_row;
+    for(uint32_t i=0;i<main_table->row_no;i++){
+         row_stream_output(row_slot(main_table,i),&temp_row);
+         show_row(&temp_row);
+    }
+    
+    printf("all rows shown\n");
+}
+
+
 enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row){
-    int items_read = sscanf(x->buffer,"insert %d %s %s %1f",&(x_row->uid),&(x_row->name),&(x_row->email),&(x_row->salary));
+    int items_read = sscanf(x->buffer,"insert %d %s %s %1f",&(x_row->uid),(x_row->name),(x_row->email),&(x_row->salary));
     if(items_read < 4){
         printf("unable to read items from insert query\n");
         return QUERY_SYNTAX_ERROR;
     }
     printf("items read in insert_query_extractor\n");
+   
     return QUERY_PREFIX_SUCCESS;
 
 }
@@ -97,6 +231,7 @@ struct input_buffer* new_buffer(){
     temp->buffer = NULL;
     temp->buffer_length = 0;
     temp->input_length = 0;
+    return temp;
 }
 
 void welcome(){
@@ -110,13 +245,25 @@ void get_buffer(struct input_buffer* x){
         printf("error occured while  reading buffer {fxn -> get_buffer}\n");
         exit(1);
     }
-    x->input_length = bytes_read - 1;   // all I wanna know is how why did these two lines happen ?
+    x->input_length = bytes_read - 1;   
     x->buffer[x->input_length] = 0;
 }
 
+void perform_query(struct statement* stt,struct table* main_table){
+    if(stt->q_type == INSERT_QUERY){
+        insert(main_table,&(stt->row_to_be_inserted));
+    }
+    else if(stt->q_type == SELECT_QUERY){
+        sselect(main_table);
+    }
+    else{
+        printf("wtf\n");
+    }
+}
 
 int main(int argc, char* argv[]){
     welcome();
+    struct table* main_table = newtable();
     struct input_buffer* main_buffer = new_buffer();
     while(1){
         shell_new_line();
@@ -145,9 +292,7 @@ int main(int argc, char* argv[]){
                 continue;
         }
 
-        printf("performing the instruction.....\n");
-
-
+        perform_query(&stt,main_table);
 
 
 
