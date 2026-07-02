@@ -26,7 +26,8 @@ enum command_status{
 enum query_prefix_status{
     QUERY_PREFIX_SUCCESS,
     UNKNOWN_QUERY_PREFIX,
-    QUERY_SYNTAX_ERROR
+    QUERY_SYNTAX_ERROR,
+    QUERY_TOO_LONG
 };
 
 enum query_type{
@@ -43,9 +44,8 @@ enum query_type{
 struct row{
     uint32_t uid;
     float salary;
-    char name[max_name_size];
-    char email[max_email_size]; 
-    
+    char name[max_name_size + 1];
+    char email[max_email_size + 1]; 
 };
 
 const uint32_t uid_size = size_of_element(struct row,uid);
@@ -174,8 +174,31 @@ void sselect(struct table* main_table){
     printf("all rows shown\n");
 }
 
-
 enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row){
+    char* c_query = strtok(x->buffer," ");
+    char* c_uid = strtok(NULL," ");
+    char* c_name = strtok(NULL," ");
+    char* c_email = strtok(NULL," ");
+    char* c_salary = strtok(NULL," ");
+
+    if(c_uid == NULL || c_name == NULL || c_email == NULL || c_salary == NULL){
+        return QUERY_SYNTAX_ERROR;
+    }
+
+    if(strlen(c_name) > max_name_size || strlen(c_email) > max_email_size){
+        return QUERY_TOO_LONG;
+    }
+    x_row->uid = atoi(c_uid);
+    x_row->salary = atof(c_salary);
+    strcpy(x_row->name,c_name);
+    strcpy(x_row->email,c_email);
+
+    return QUERY_PREFIX_SUCCESS;
+}
+
+/*
+enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row){
+    
     int items_read = sscanf(x->buffer,"insert %d %s %s %1f",&(x_row->uid),(x_row->name),(x_row->email),&(x_row->salary));
     if(items_read < 4){
         printf("unable to read items from insert query\n");
@@ -185,7 +208,7 @@ enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct r
    
     return QUERY_PREFIX_SUCCESS;
 
-}
+} */
 
 enum query_prefix_status query_categorizer(struct input_buffer* x, struct statement* stt){
     if(strncmp(x->buffer,"insert",6) == 0){
