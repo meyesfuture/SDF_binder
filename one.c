@@ -23,7 +23,7 @@
 
 
 #define max_name_size 100
-#define max_email_size 100_
+#define max_email_size 100
 #define max_pages 100
 
 
@@ -105,7 +105,7 @@ void get_buffer(struct input_buffer* x);
 void perform_query(struct statement* stt,struct table* main_table);
 void sselect(struct table* main_table);
 void insert(struct table* main_table, struct row* source);
-
+struct row* new_row();
 
 
 
@@ -124,7 +124,17 @@ struct table* newtable(){
             return new_table;
 }
 
-void free_table(str_uct table* main_table){
+struct row* new_row(){
+    struct row* r1 = NULL;
+    r1 = (struct row*)malloc(sizeof(struct row));
+    if(r1 == NULL){
+        printf("error while generating new row\n");
+        exit(1);
+    }
+    return r1;
+}
+
+void free_table(struct table* main_table){
             for(int i=0;i<main_table->row_no;i++){
                 main_table->pages[i] = NULL;
             }
@@ -193,6 +203,16 @@ void sselect(struct table* main_table){
 }
 
 enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row){
+
+    struct row* temp_row = new_row();
+
+
+    int items_read = sscanf(x->buffer,"insert %d %s %s %1f",&(temp_row->uid),(temp_row->name),(temp_row->email),&(temp_row->salary));
+    if(items_read < 4){
+        printf("unable to read items from insert query\n");
+        return QUERY_SYNTAX_ERROR;
+    }
+
     char* c_query = strtok(x->buffer," ");
     char* c_uid = strtok(NULL," ");
     char* c_name = strtok(NULL," ");
@@ -324,6 +344,10 @@ int main(void){
                 break;
             case (QUERY_SYNTAX_ERROR):
                 printf("syntax error\n");
+                continue;
+
+            case (QUERY_TOO_LONG):
+                printf("query size exceeded\n");
                 continue;
 
             case (UNKNOWN_QUERY_PREFIX):
