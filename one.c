@@ -4,8 +4,26 @@
 #include <string.h>
 
 
+/*
+        max pages = 100
+        max row per page = 32
+        
+        how it works
+
+        1. creating a buffer.
+            it takes input from user constanty
+            if buffer[0] = '/' ; its a command
+                    { we run command processor() --> performs command}
+            else ; statement 
+                
+        2. we categorize the query bw insert select and unknown 
+            query_categorizer()
+        3. perform_query()
+*/
+
+
 #define max_name_size 100
-#define max_email_size 100
+#define max_email_size 100_
 #define max_pages 100
 
 
@@ -79,7 +97,7 @@ void* row_slot(struct table* main_table, uint32_t row_num);
 enum query_prefix_status insert_query_extractor(struct input_buffer* x, struct row* x_row);
 enum query_prefix_status query_categorizer(struct input_buffer* x, struct statement* stt);
 void binder_info();
-enum command_status command_processor(struct input_buffer* x);
+enum command_status command_processor(struct input_buffer* x, struct table* main_table);
 void shell_new_line();
 struct input_buffer* new_buffer();
 void welcome();
@@ -106,9 +124,9 @@ struct table* newtable(){
             return new_table;
 }
 
-void free_table(struct table* main_table){
+void free_table(str_uct table* main_table){
             for(int i=0;i<main_table->row_no;i++){
-                free(&(main_table->pages[i]));
+                main_table->pages[i] = NULL;
             }
             free(main_table);
 }
@@ -227,10 +245,11 @@ void binder_info(){
     printf("This is a simple databse made by Rancid Oxygen\n coz he was bored and thought, you kow what, lets do it.\nits called SDF binder where SDF stands for Super Duper Fast\n");
 }
 
-enum command_status command_processor(struct input_buffer* x){
+enum command_status command_processor(struct input_buffer* x, struct table* main_table){
         if(strcmp(x->buffer,"/exit") == 0){
             printf("Program terminated\n");
-            exit(1);
+            free_table(main_table);
+            exit(0);
         }
         else if(strcmp(x->buffer,"/info") == 0){
             binder_info();
@@ -284,7 +303,7 @@ void perform_query(struct statement* stt,struct table* main_table){
     }
 }
 
-int main(int argc, char* argv[]){
+int main(void){
     welcome();
     struct table* main_table = newtable();
     struct input_buffer* main_buffer = new_buffer();
@@ -292,7 +311,7 @@ int main(int argc, char* argv[]){
         shell_new_line();
         get_buffer(main_buffer);
         if(main_buffer->buffer[0] == '/'){
-            if(command_processor(main_buffer) == UNKNOWN_COMMAND){
+            if(command_processor(main_buffer,main_table) == UNKNOWN_COMMAND){
                 printf("cammand -%s- not recoqnised internally\n",main_buffer->buffer);
             }
             continue;
