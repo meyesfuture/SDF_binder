@@ -33,6 +33,11 @@ struct input_buffer{
     ssize_t input_length;
 };
 
+struct pager{
+    int file_descriptor;
+    int file_length;
+    void pages[max_pages];
+};
 
 
 
@@ -85,11 +90,12 @@ struct statement{
 
 struct table{
             uint32_t row_no;
-            void* pages[max_pages];
+            struct pager main_pager;
 };
 
 
-struct table* newtable();
+struct table* db_open(char* file_name);
+struct pager* pager_open(char* file_name);
 void free_table(struct table* main_table);
 void row_stream_output(void* pages,struct row* destt);
 void row_stream_input(void* pages,struct row* source);
@@ -108,7 +114,7 @@ void insert(struct table* main_table, struct row* source);
 struct row* new_row();
 
 
-
+/*
 
 struct table* newtable(){
             struct table* new_table = NULL;
@@ -122,6 +128,47 @@ struct table* newtable(){
                 new_table->pages[i] = NULL;
             }
             return new_table;
+} 
+*/
+
+struct table* db_open(char* file_name){
+        struct pager* main_pager = pager_open(file_name);
+
+        struct table* main_table = (struct table*)malloc(sizeof(struct table));
+
+        if(main_table == NULL){
+            printf("error while creating table : db_open() : mallocing the table\n");
+            exit(1);
+        }
+        
+        main_table->row_num = main_pager->file_length / row_size ;
+        main_table->pager = main_pager ;
+        
+        return main_table;
+
+}
+
+struct pager* pager_open(char* file_name){
+    int fd  = open(file_name, O_RDWR | O_CTEAT | S_IWUSR | S_IRUSR);
+    if(fd == -1){
+        printf("error occured while open file using pager : pager_open()\n");
+        exit(1);
+    }
+    struct pager* main_pager = NULL;
+    main_pager = (struct pager*)malloc(sizeof(struct pager));
+    if(main_pager == NULL){
+        printf("error occured while creating pager: pager_open()\n");
+        exit(1);
+    }
+    int length = lseek(fd,0,SEEK_END);
+    main_pager->file_descriptor = fd;
+    main_pager->file_length = length;
+    for(int i=0;i<max_pages;i++){
+                main_pager->pages[i] = NULL;
+            }
+
+    return main_pager;
+
 }
 
 struct row* new_row(){
